@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NACA 4-Digit Airfoil Smoke Wind Tunnel Simulator</title>
+  <style>
+    :root {
+      --bg-dark: #0b0c0e;
+      --panel-bg: #1a1b1f;
+      --panel-border: #2a2d34;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent-orange: #f28c26;
+      --accent-orange-hover: #ff9d3b;
+      --accent-cyan: #33e5ff;
+      --btn-neutral: #2b2f38;
+      --btn-neutral-hover: #383d49;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      overflow-x: hidden;
+    }
+
+    /* Main responsive 2-column layout */
+    .app-container {
+      display: flex;
+      flex-direction: row;
+      width: 100%;
+      min-height: 100vh;
+      padding: 12px;
+      gap: 12px;
+    }
+
+    /* Left Tunnel Viewport */
+    .tunnel-pane {
+      flex: 1;
+      min-width: 0;
+      background-color: #07080a;
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 440px;
+    }
+
+    .tunnel-header {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 2;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .title-badge {
+      background: rgba(11, 12, 14, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(4px);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+    }
+
+    .readout-box {
+      background: rgba(11, 12, 14, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(4px);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: #f9fafb;
+      min-width: 145px;
+    }
+
+    .readout-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .readout-label {
+      color: var(--text-muted);
+    }
+
+    #tunnelCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      flex: 1;
+    }
+
+    /* Right Control Panel */
+    .control-panel {
+      width: 310px;
+      flex-shrink: 0;
+      background-color: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #ffffff;
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 10px;
+      letter-spacing: 0.01em;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--text-main);
+    }
+
+    .control-label.flap-label {
+      color: var(--accent-cyan);
+    }
+
+    .control-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+
+    /* Custom Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #2f333d;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--accent-orange);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    input[type="range"].flap-slider::-webkit-slider-thumb {
+      border-color: var(--accent-cyan);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--accent-orange);
+      cursor: pointer;
+    }
+
+    input[type="range"].flap-slider::-moz-range-thumb {
+      border-color: var(--accent-cyan);
+    }
+
+    .slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .button-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 7px;
+      border: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #ffffff;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.08s ease;
+    }
+
+    button:active {
+      transform: scale(0.99);
+    }
+
+    .btn-pause {
+      background-color: var(--btn-neutral);
+      border: 1px solid #3a3f4b;
+    }
+
+    .btn-pause:hover {
+      background-color: var(--btn-neutral-hover);
+    }
+
+    .btn-reset {
+      background-color: var(--accent-orange);
+      color: #0b0c0e;
+    }
+
+    .btn-reset:hover {
+      background-color: var(--accent-orange-hover);
+    }
+
+    .panel-note {
+      margin-top: auto;
+      font-size: 0.75rem;
+      line-height: 1.45;
+      color: var(--text-muted);
+      border-top: 1px solid var(--panel-border);
+      padding-top: 10px;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 3px;
+      background: var(--accent-cyan);
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    /* Mobile / Narrow screen stacking */
+    @media (max-width: 820px) {
+      .app-container {
+        flex-direction: column;
+      }
+
+      .tunnel-pane {
+        height: 55vh;
+        min-height: 340px;
+      }
+
+      .control-panel {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Wind Tunnel Canvas Area -->
+    <div class="tunnel-pane" id="tunnelPane">
+      <div class="tunnel-header">
+        <div class="title-badge" id="titleBadge">NACA 2412 | AoA: 14.0° | Flap: 15.0°</div>
+        <div class="readout-box">
+          <div class="readout-row"><span class="readout-label">Cl ≈</span><span id="valCl">0.00</span></div>
+          <div class="readout-row"><span class="readout-label">Cd ≈</span><span id="valCd">0.000</span></div>
+          <div class="readout-row"><span class="readout-label">Separation:</span><span id="valSep">0%</span></div>
+        </div>
+      </div>
+      <canvas id="tunnelCanvas"></canvas>
+    </div>
+
+    <!-- Right Control Panel -->
+    <aside class="control-panel">
+      <div class="panel-title">Airfoil &amp; Flap Controls</div>
+
+      <!-- 1st Digit: M -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>1st Digit (M - Camber)</span>
+          <span class="control-value" id="lblM">2%</span>
+        </div>
+        <input type="range" id="sldM" min="0" max="9" step="1" value="2" />
+        <div class="slider-ticks"><span>0</span><span>3</span><span>6</span><span>9</span></div>
+      </div>
+
+      <!-- 2nd Digit: P -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>2nd Digit (P - Pos)</span>
+          <span class="control-value" id="lblP">40%</span>
+        </div>
+        <input type="range" id="sldP" min="0" max="9" step="1" value="4" />
+        <div class="slider-ticks"><span>0</span><span>3</span><span>6</span><span>9</span></div>
+      </div>
+
+      <!-- 3rd-4th Digits: XX -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>3rd–4th Digits (XX - Thick)</span>
+          <span class="control-value" id="lblXX">12%</span>
+        </div>
+        <input type="range" id="sldXX" min="4" max="30" step="1" value="12" />
+        <div class="slider-ticks"><span>04</span><span>10</span><span>20</span><span>30</span></div>
+      </div>
+
+      <!-- Angle of Attack -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>Angle of Attack</span>
+          <span class="control-value" id="lblAoA">14.0°</span>
+        </div>
+        <input type="range" id="sldAoA" min="-12" max="24" step="0.5" value="14" />
+        <div class="slider-ticks"><span>-12°</span><span>0°</span><span>12°</span><span>24°</span></div>
+      </div>
+
+      <!-- Flap Angle -->
+      <div class="control-group">
+        <div class="control-label flap-label">
+          <span>Flap Angle (0.65–1.00c)</span>
+          <span class="control-value" id="lblFlap">15.0°</span>
+        </div>
+        <input type="range" id="sldFlap" class="flap-slider" min="-15" max="40" step="0.5" value="15" />
+        <div class="slider-ticks"><span>-15°</span><span>0°</span><span>20°</span><span>40°</span></div>
+      </div>
+
+      <!-- Flow Speed -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>Flow Speed</span>
+          <span class="control-value" id="lblSpeed">0.35x</span>
+        </div>
+        <input type="range" id="sldSpeed" min="0.1" max="2.0" step="0.05" value="0.35" />
+        <div class="slider-ticks"><span>0.1x</span><span>0.5x</span><span>1.0x</span><span>2.0x</span></div>
+      </div>
+
+      <div class="button-group">
+        <button type="button" class="btn-pause" id="btnPause">Pause / Resume</button>
+        <button type="button" class="btn-reset" id="btnReset">Reset Flow &amp; Defaults</button>
+      </div>
+
+      <div class="panel-note">
+        <div><span class="legend-dot"></span>Dashed cyan line marks the hinged flap camber segment (0.65c–1.00c).</div>
+        <div style="margin-top:6px;">High AoA or positive flap deflection triggers unsteady shedding wake vortices. Lower AoA toward 2° and flap to 0° for attached laminar flow.</div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      // --- Domain & Simulation Constants ---
+      const X_MIN = -1.2;
+      const X_MAX = 2.2;
+      const Y_MIN = -0.95;
+      const Y_MAX = 0.95;
+      const V_INF = 1.0;
+      const BASE_DT = 0.042;
+      const N_PARTICLES = 2200;
+      const MAX_AGE = 165;
+      const N_STREAM_SEEDS = 28;
+
+      // --- State ---
+      const state = {
+        M: 2,
+        P: 4,
+        XX: 12,
+        aoa: 14,
+        flap: 15,
+        speed: 0.35,
+        t: 0,
+        paused: false,
+        xAf: [],
+        yAf: [],
+        xCam: [],
+        yCam: []
+      };
+
+      // --- Particle Arrays (Structure of Arrays for speed) ---
+      const px = new Float32Array(N_PARTICLES);
+      const py = new Float32Array(N_PARTICLES);
+      const pxPrev = new Float32Array(N_PARTICLES);
+      const pyPrev = new Float32Array(N_PARTICLES);
+      const age = new Int16Array(N_PARTICLES);
+
+      // --- DOM Elements ---
+      const canvas = document.getElementById("tunnelCanvas");
+      const ctx = canvas.getContext("2d");
+      const tunnelPane = document.getElementById("tunnelPane");
+
+      const sldM = document.getElementById("sldM");
+      const sldP = document.getElementById("sldP");
+      const sldXX = document.getElementById("sldXX");
+      const sldAoA = document.getElementById("sldAoA");
+      const sldFlap = document.getElementById("sldFlap");
+      const sldSpeed = document.getElementById("sldSpeed");
+
+      const lblM = document.getElementById("lblM");
+      const lblP = document.getElementById("lblP");
+      const lblXX = document.getElementById("lblXX");
+      const lblAoA = document.getElementById("lblAoA");
+      const lblFlap = document.getElementById("lblFlap");
+      const lblSpeed = document.getElementById("lblSpeed");
+
+      const titleBadge = document.getElementById("titleBadge");
+      const valCl = document.getElementById("valCl");
+      const valCd = document.getElementById("valCd");
+      const valSep = document.getElementById("valSep");
+
+      const btnPause = document.getElementById("btnPause");
+      const btnReset = document.getElementById("btnReset");
+
+      // --- Viewport Coordinate Mapping (Preserve Aspect Ratio) ---
+      let view = { scale: 1, offsetX: 0, offsetY: 0, width: 800, height: 500 };
+
+      function resizeCanvas() {
+        const rect = tunnelPane.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        view.width = rect.width;
+        view.height = rect.height;
+
+        const domainW = X_MAX - X_MIN;
+        const domainH = Y_MAX - Y_MIN;
+        const scaleX = view.width / domainW;
+        const scaleY = view.height / domainH;
+        view.scale = Math.min(scaleX, scaleY);
+
+        const drawnW = domainW * view.scale;
+        const drawnH = domainH * view.scale;
+        view.offsetX = (view.width - drawnW) * 0.5;
+        view.offsetY = (view.height - drawnH) * 0.5;
+
+        if (state.paused) {
+          render();
+        }
+      }
+
+      function worldToScreenX(x) {
+        return view.offsetX + (x - X_MIN) * view.scale;
+      }
+
+      function worldToScreenY(y) {
+        return view.offsetY + (Y_MAX - y) * view.scale;
+      }
+
+      // --- Geometry Math: NACA 4-Digit + Hinged Flap ---
+      function rotatePoint(x, y, xp, yp, angRad) {
+        const dx = x - xp;
+        const dy = y - yp;
+        const c = Math.cos(angRad);
+        const s = Math.sin(angRad);
+        return [xp + dx * c - dy * s, yp + dx * s + dy * c];
+      }
+
+      function deflectSurface(xArr, yArr, xh, yh, angRad) {
+        const xr = xArr.slice();
+        const yr = yArr.slice();
+        const c = Math.cos(-angRad);
+        const s = Math.sin(-angRad);
+        for (let i = 0; i < xArr.length; i++) {
+          if (xArr[i] > xh) {
+            const dx = xArr[i] - xh;
+            const dy = yArr[i] - yh;
+            xr[i] = xh + dx * c - dy * s;
+            yr[i] = yh + dx * s + dy * c;
+          }
+        }
+        return [xr, yr];
+      }
+
+      function interpLinear(xs, ys, xTarget) {
+        for (let i = 0; i < xs.length - 1; i++) {
+          if (xTarget >= xs[i] && xTarget <= xs[i + 1]) {
+            const span = xs[i + 1] - xs[i] || 1e-9;
+            const f = (xTarget - xs[i]) / span;
+            return ys[i] + f * (ys[i + 1] - ys[i]);
+          }
+        }
+        return 0;
+      }
+
+      function buildNacaFlap(M, P, XX, aoaDeg, flapDeg) {
+        const m = M / 100;
+        const p = Math.max(P / 10, 0.1);
+        const t = XX / 100;
+        const nPts = 45;
+
+        const xc = new Array(nPts);
+        const yc = new Array(nPts);
+        const dycDx = new Array(nPts);
+
+        for (let i = 0; i < nPts; i++) {
+          const beta = (Math.PI * i) / (nPts - 1);
+          const x = 0.5 * (1 - Math.cos(beta));
+          xc[i] = x;
+
+          if (m > 0 && P > 0) {
+            if (x < p) {
+              yc[i] = (m / (p * p)) * (2 * p * x - x * x);
+              dycDx[i] = ((2 * m) / (p * p)) * (p - x);
+            } else {
+              const om = 1 - p;
+              yc[i] = (m / (om * om)) * ((1 - 2 * p) + 2 * p * x - x * x);
+              dycDx[i] = ((2 * m) / (om * om)) * (p - x);
+            }
+          } else {
+            yc[i] = 0;
+            dycDx[i] = 0;
+          }
+        }
+
+        let xu = new Array(nPts);
+        let yu = new Array(nPts);
+        let xl = new Array(nPts);
+        let yl = new Array(nPts);
+
+        for (let i = 0; i < nPts; i++) {
+          const x = xc[i];
+          // Closed trailing-edge NACA thickness distribution
+          const yt = 5 * t * (
+            0.2969 * Math.sqrt(x) -
+            0.1260 * x -
+            0.3516 * x * x +
+            0.2843 * x * x * x -
+            0.1036 * x * x * x * x
+          );
+          const theta = Math.atan(dycDx[i]);
+          xu[i] = x - yt * Math.sin(theta);
+          yu[i] = yc[i] + yt * Math.cos(theta);
+          xl[i] = x + yt * Math.sin(theta);
+          yl[i] = yc[i] - yt * Math.cos(theta);
+        }
+
+        // Flap hinge at x = 0.65c (positive = trailing edge down)
+        const xhF = 0.65;
+        const yhF = interpLinear(xc, yc, xhF);
+        const df = (flapDeg * Math.PI) / 180;
+
+        let xCam, yCam;
+        [xu, yu] = deflectSurface(xu, yu, xhF, yhF, df);
+        [xl, yl] = deflectSurface(xl, yl, xhF, yhF, df);
+        [xCam, yCam] = deflectSurface(xc, yc, xhF, yhF, df);
+
+        // Rotate entire airfoil around quarter-chord (0.25, 0) by -aoaRad
+        const xPiv = 0.25;
+        const alpha = (aoaDeg * Math.PI) / 180;
+        for (let i = 0; i < nPts; i++) {
+          [xu[i], yu[i]] = rotatePoint(xu[i], yu[i], xPiv, 0, -alpha);
+          [xl[i], yl[i]] = rotatePoint(xl[i], yl[i], xPiv, 0, -alpha);
+          [xCam[i], yCam[i]] = rotatePoint(xCam[i], yCam[i], xPiv, 0, -alpha);
+        }
+
+        // Build closed polygon loop: upper TE -> LE -> lower TE
+        const xAf = [];
+        const yAf = [];
+        for (let i = nPts - 1; i >= 0; i--) {
+          xAf.push(xu[i]);
+          yAf.push(yu[i]);
+        }
+        for (let i = 1; i < nPts; i++) {
+          xAf.push(xl[i]);
+          yAf.push(yl[i]);
+        }
+
+        return { xAf, yAf, xCam, yCam };
+      }
+
+      // --- Point-in-Polygon Check (Ray Casting) ---
+      function isInsideAirfoil(x, y) {
+        const polyX = state.xAf;
+        const polyY = state.yAf;
+        const n = polyX.length;
+        let inside = false;
+        for (let i = 0, j = n - 1; i < n; j = i++) {
+          const xi = polyX[i], yi = polyY[i];
+          const xj = polyX[j], yj = polyY[j];
+          const intersect =
+            yi > y !== yj > y &&
+            x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-12) + xi;
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      // --- Aerodynamic Velocity Field ---
+      const X_VC = [0.20, 0.45, 0.72];
+      const W_VC = [0.45, 0.35, 0.20];
+      const CORE2 = 0.035;
+
+      function velocityField(x, y, t) {
+        let u = V_INF;
+        let v = 0;
+
+        const alphaRad = (state.aoa * Math.PI) / 180;
+        const flapRad = (state.flap * Math.PI) / 180;
+        const camber = state.M / 100;
+        const thick = state.XX / 100;
+        const sinA = Math.sin(alphaRad);
+
+        // 1. Bound vortex sheet along chord
+        const gamma = 1.65 * (alphaRad + 1.2 * camber + 0.52 * flapRad);
+        const gammaFactor = gamma / (2 * Math.PI);
+        for (let j = 0; j < 3; j++) {
+          const rx = x - X_VC[j];
+          const ry = y + X_VC[j] * sinA;
+          const r2 = rx * rx + ry * ry + CORE2;
+          const s = (gammaFactor * W_VC[j]) / r2;
+          u += s * ry;
+          v -= s * rx;
+        }
+
+        // 2. Thickness doublet at (0.35, -0.35 * sin(alphaRad))
+        const xd = x - 0.35;
+        const yd = y + 0.35 * sinA;
+        const rd2 = xd * xd + yd * yd + 0.04;
+        const rd4 = rd2 * rd2;
+        const kappa = 0.14 * thick + 0.025 * Math.abs(sinA);
+        u -= (kappa * (xd * xd - yd * yd)) / rd4;
+        v -= (kappa * (2 * xd * yd)) / rd4;
+
+        // 3. Unsteady shedding wake vortices
+        const sepStrength = Math.min(
+          1.8,
+          Math.max(0, (Math.abs(state.aoa) - 4) / 14) + Math.max(0, state.flap / 35)
+        );
+        if (sepStrength > 0.05) {
+          const dirSgn = state.aoa + 0.5 * state.flap >= 0 ? 1 : -1;
+          for (let k = 0; k < 3; k++) {
+            const phase = (t * 0.85 + k / 3) % 1.0;
+            const xv = 0.30 + phase * 2.1;
+            const yv =
+              -0.32 * sinA +
+              dirSgn * (0.14 + 0.12 * Math.sin(2 * Math.PI * phase + k * Math.PI));
+            const signAlt = k % 2 === 0 ? 1 : -1;
+            const spin =
+              dirSgn *
+              signAlt *
+              (0.55 * sepStrength) *
+              (0.35 + 0.65 * Math.sin(Math.PI * phase));
+            const rx = x - xv;
+            const ry = y - yv;
+            const r2 = rx * rx + ry * ry + 0.045;
+            const g = (spin / (2 * Math.PI * r2)) * Math.exp(-r2 / 0.65);
+            u += g * ry;
+            v -= g * rx;
+          }
+        }
+
+        return [u, v];
+      }
+
+      // --- Particle Management ---
+      function initParticles() {
+        for (let i = 0; i < N_PARTICLES; i++) {
+          px[i] = X_MIN + Math.random() * (X_MAX - X_MIN);
+          py[i] = Y_MIN + Math.random() * (Y_MAX - Y_MIN);
+          pxPrev[i] = px[i];
+          pyPrev[i] = py[i];
+          age[i] = Math.floor(Math.random() * 40);
+        }
+      }
+
+      function stepParticles() {
+        const dt = BASE_DT * state.speed;
+        const maxAge = Math.max(50, Math.round(MAX_AGE * (0.35 / Math.max(state.speed, 0.1))));
+        for (let i = 0; i < N_PARTICLES; i++) {
+          const x0 = px[i];
+          const y0 = py[i];
+          pxPrev[i] = x0;
+          pyPrev[i] = y0;
+
+          // RK2 midpoint integration
+          const [u1, v1] = velocityField(x0, y0, state.t);
+          const xm = x0 + 0.5 * dt * u1;
+          const ym = y0 + 0.5 * dt * v1;
+          const [u2, v2] = velocityField(xm, ym, state.t);
+
+          const x1 = x0 + dt * u2;
+          const y1 = y0 + dt * v2;
+          px[i] = x1;
+          py[i] = y1;
+          age[i] += 1;
+
+          const outOfBounds =
+            x1 > X_MAX || x1 < X_MIN - 0.1 || y1 > Y_MAX + 0.1 || y1 < Y_MIN - 0.1;
+
+          if (outOfBounds || age[i] > maxAge || isInsideAirfoil(x1, y1)) {
+            const nx = X_MIN + Math.random() * 0.15;
+            const ny = Y_MIN + Math.random() * (Y_MAX - Y_MIN);
+            px[i] = nx;
+            py[i] = ny;
+            pxPrev[i] = nx;
+            pyPrev[i] = ny;
+            age[i] = 0;
+          }
+        }
+      }
+
+      // --- Rendering ---
+      function drawInstantStreamlines() {
+        const nSteps = 85;
+        const ds = 0.042;
+        ctx.save();
+        ctx.strokeStyle = "rgba(215, 224, 235, 0.24)";
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+
+        for (let i = 0; i < N_STREAM_SEEDS; i++) {
+          let xc = X_MIN;
+          let yc = Y_MIN + 0.05 + ((Y_MAX - Y_MIN - 0.1) * i) / (N_STREAM_SEEDS - 1);
+          ctx.moveTo(worldToScreenX(xc), worldToScreenY(yc));
+
+          for (let k = 0; k < nSteps; k++) {
+            const [u, v] = velocityField(xc, yc, state.t);
+            const spd = Math.max(Math.hypot(u, v), 0.15);
+            xc += ds * (u / spd);
+            yc += ds * (v / spd);
+
+            if (xc > X_MAX || Math.abs(yc) > Y_MAX + 0.15 || isInsideAirfoil(xc, yc)) {
+              break;
+            }
+            ctx.lineTo(worldToScreenX(xc), worldToScreenY(yc));
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawSmokeStreaks() {
+        ctx.save();
+        ctx.strokeStyle = "rgba(240, 244, 250, 0.72)";
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        for (let i = 0; i < N_PARTICLES; i++) {
+          const sx0 = worldToScreenX(pxPrev[i]);
+          const sy0 = worldToScreenY(pyPrev[i]);
+          const sx1 = worldToScreenX(px[i]);
+          const sy1 = worldToScreenY(py[i]);
+          if (Math.abs(sx1 - sx0) > 60 || Math.abs(sy1 - sy0) > 60) continue;
+          ctx.moveTo(sx0, sy0);
+          ctx.lineTo(sx1, sy1);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawAirfoilAndFlap() {
+        const xAf = state.xAf;
+        const yAf = state.yAf;
+        if (!xAf.length) return;
+
+        // Airfoil body: dark core + crisp white outline
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(worldToScreenX(xAf[0]), worldToScreenY(yAf[0]));
+        for (let i = 1; i < xAf.length; i++) {
+          ctx.lineTo(worldToScreenX(xAf[i]), worldToScreenY(yAf[i]));
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#0a0a0c";
+        ctx.fill();
+        ctx.lineWidth = 2.0;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+        ctx.restore();
+
+        // Dashed cyan line along deflected flap camber segment (0.65c to 1.00c)
+        const nC = state.xCam.length;
+        const idxStart = Math.round(0.65 * (nC - 1));
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = "#33e5ff";
+        ctx.moveTo(
+          worldToScreenX(state.xCam[idxStart]),
+          worldToScreenY(state.yCam[idxStart])
+        );
+        for (let i = idxStart + 1; i < nC; i++) {
+          ctx.lineTo(worldToScreenX(state.xCam[i]), worldToScreenY(state.yCam[i]));
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.fillStyle = "#07080a";
+        ctx.fillRect(0, 0, view.width, view.height);
+
+        drawInstantStreamlines();
+        drawSmokeStreaks();
+        drawAirfoilAndFlap();
+      }
+
+      // --- UI Synchronization ---
+      function syncControls() {
+        state.M = parseInt(sldM.value, 10);
+        state.P = parseInt(sldP.value, 10);
+        state.XX = parseInt(sldXX.value, 10);
+        state.aoa = parseFloat(sldAoA.value);
+        state.flap = parseFloat(sldFlap.value);
+        state.speed = parseFloat(sldSpeed.value);
+
+        const pDisp = state.M === 0 ? 0 : state.P;
+        const xxStr = String(state.XX).padStart(2, "0");
+
+        lblM.textContent = `${state.M}%`;
+        lblP.textContent = `${pDisp * 10}%`;
+        lblXX.textContent = `${xxStr}%`;
+        lblAoA.textContent = `${state.aoa.toFixed(1)}°`;
+        lblFlap.textContent = `${state.flap.toFixed(1)}°`;
+        lblSpeed.textContent = `${state.speed.toFixed(2)}x`;
+
+        titleBadge.textContent = `NACA ${state.M}${pDisp}${xxStr} | AoA: ${state.aoa.toFixed(1)}° | Flap: ${state.flap.toFixed(1)}°`;
+
+        const geom = buildNacaFlap(state.M, pDisp, state.XX, state.aoa, state.flap);
+        state.xAf = geom.xAf;
+        state.yAf = geom.yAf;
+        state.xCam = geom.xCam;
+        state.yCam = geom.yCam;
+
+        // Readout metrics (thin-airfoil + flap + stall rolloff)
+        const alphaEff =
+          (state.aoa * Math.PI) / 180 +
+          (state.M / 100) * 1.4 +
+          0.55 * ((state.flap * Math.PI) / 180);
+        const clRaw = 2 * Math.PI * alphaEff;
+        const cl =
+          Math.abs(state.aoa) > 13
+            ? clRaw * Math.exp(-0.08 * (Math.abs(state.aoa) - 13))
+            : clRaw;
+        const cd =
+          0.012 +
+          0.045 * cl * cl +
+          0.002 * Math.pow(Math.max(0, Math.abs(state.aoa) - 10), 2) +
+          0.0004 * Math.pow(Math.abs(state.flap), 1.5);
+        const sepPct = Math.min(
+          100,
+          Math.max(0, (Math.abs(state.aoa) - 6) * 7 + Math.max(0, state.flap) * 1.5)
+        );
+
+        valCl.textContent = cl.toFixed(2);
+        valCd.textContent = cd.toFixed(3);
+        valSep.textContent = `${Math.round(sepPct)}%`;
+
+        if (state.paused) {
+          render();
+        }
+      }
+
+      // --- Event Listeners ---
+      [sldM, sldP, sldXX, sldAoA, sldFlap, sldSpeed].forEach((el) => {
+        el.addEventListener("input", syncControls);
+      });
+
+      btnPause.addEventListener("click", () => {
+        state.paused = !state.paused;
+        btnPause.textContent = state.paused ? "Resume Flow" : "Pause / Resume";
+      });
+
+      btnReset.addEventListener("click", () => {
+        sldM.value = 2;
+        sldP.value = 4;
+        sldXX.value = 12;
+        sldAoA.value = 14;
+        sldFlap.value = 15;
+        sldSpeed.value = 0.35;
+        state.t = 0;
+        state.paused = false;
+        btnPause.textContent = "Pause / Resume";
+        initParticles();
+        syncControls();
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+
+      // --- Main Animation Loop ---
+      function loop() {
+        if (!state.paused) {
+          state.t += BASE_DT * state.speed;
+          stepParticles();
+          render();
+        }
+        requestAnimationFrame(loop);
+      }
+
+      // --- Boot ---
+      initParticles();
+      syncControls();
+      resizeCanvas();
+      render();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
