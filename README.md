@@ -1,2 +1,2 @@
 # NACA
-Nana smoke tunnel sim
+Naca smoke tunnel simulation
