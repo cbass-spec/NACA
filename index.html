@@ -1087,8 +1087,7 @@
       render();
       requestAnimationFrame(loop);
     })();
-  </script>
-  window.addEventListener("resize", resize);
+      window.addEventListener("resize", resize);
       window.addEventListener("load", () => {   // <-- Add these 4 lines
         resize();
         requestAnimationFrame(resize);
@@ -1097,5 +1096,7 @@
       syncControls();
       resize();
       requestAnimationFrame(frame);
+  </script>
+
 </body>
 </html>
